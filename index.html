@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020605" />
+    <title>SkyNode-1 Mission Control</title>
+    <link rel="stylesheet" href="styles.css?v=10" />
+    <script>
+      // If this page is served from somewhere other than the Pi itself
+      // (e.g. GitHub Pages), point this at your Pi's address so the
+      // dashboard can reach its /telemetry and /video_feed endpoints.
+      // Leave it as "" if this page IS being served by the Pi's own
+      // Flask server (app.py) — relative paths work fine in that case.
+      window.SKYNODE_API_BASE = "http://raspberrypi.local:5000";
+    </script>
+    <script src="script.js?v=10" defer></script>
+  </head>
+  <body data-connection="offline" data-camera="offline">
+    <main class="dashboard-shell">
+      <header class="top-bar" aria-label="Mission status">
+        <section class="brand-panel">
+          <div>
+            <p class="kicker"></p>
+            <h1 class="brand-title">SKYNODE-1</h1>
+            <div class="mission-state">
+              <span class="pulse-dot"></span>
+              <span>MISSION ACTIVE</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="status-rack" aria-label="Flight status summary">
+          <article class="status-tile">
+            <span>GPS Status</span>
+            <strong id="gpsStatus">NO DATA</strong>
+            <small id="gpsMeta">-- SAT</small>
+          </article>
+          <article class="status-tile">
+            <span>Telemetry Status</span>
+            <strong id="telemetryStatus">DISCONNECTED</strong>
+            <small id="telemetryMeta">/telemetry</small>
+          </article>
+          <article class="status-tile">
+            <span>Altitude</span>
+            <strong><span id="headerAltitude">--</span> m</strong>
+            <small>AGL</small>
+          </article>
+          <article class="status-tile">
+            <span>Battery</span>
+            <strong><span id="headerBattery">--</span>%</strong>
+            <small id="batteryMeta">-- V</small>
+          </article>
+        </section>
+      </header>
+
+      <nav class="mode-pill-row" id="modePillRow" aria-label="System mode status">
+        <span class="mode-pill" id="pillTelemetry">TELEMETRY</span>
+        <span class="mode-pill" id="pillGps">GPS</span>
+        <span class="mode-pill" id="pillImu">IMU</span>
+        <span class="mode-pill" id="pillCamera">CAMERA</span>
+        <span class="mode-pill" id="pillForecast">FORECAST</span>
+      </nav>
+
+      <section class="mission-layout">
+        <aside class="side-column side-left" aria-label="Telemetry — left">
+          <section class="panel telemetry-card">
+            <div class="section-heading">
+              <h2>Position</h2>
+              <span id="positionHealth">GPS WAIT</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric"><span>Latitude</span><strong id="lat">--</strong></div>
+              <div class="metric"><span>Longitude</span><strong id="lon">--</strong></div>
+              <div class="metric"><span>Satellites</span><strong id="satellites">--</strong></div>
+              <div class="metric"><span>GPS Lock</span><strong id="fixQuality">NO DATA</strong></div>
+            </div>
+          </section>
+
+          <section class="panel telemetry-card">
+            <div class="section-heading">
+              <h2>Environment</h2>
+              <span>PAYLOAD BAY</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric"><span>Temperature</span><strong><span id="temperature">--</span> C</strong></div>
+              <div class="metric"><span>Humidity</span><strong><span id="humidity">--</span>%</strong></div>
+              <div class="metric"><span>Pressure</span><strong><span id="pressure">--</span> hPa</strong></div>
+              <div class="metric"><span>Altitude</span><strong><span id="altitude">--</span> m</strong></div>
+            </div>
+          </section>
+        </aside>
+
+        <section class="center-column">
+          <section class="panel camera-panel" aria-label="Live camera">
+            <div class="panel-title">
+              <div>
+                <span class="kicker">Payload Video / MJPEG</span>
+                <h2>Live Camera</h2>
+              </div>
+              <div class="hud-readouts">
+                <span class="live-pill"><i></i><b id="cameraStatus">RECONNECTING</b></span>
+                <span id="feedFps">FPS --</span>
+                <span id="feedSignal">SIG --%</span>
+                <button id="camZoomOut" class="icon-button" type="button" aria-label="Zoom out">−</button>
+                <button id="camZoomIn" class="icon-button" type="button" aria-label="Zoom in">+</button>
+                <button id="camFlipH" class="icon-button" type="button" aria-label="Flip horizontal">FLIP H</button>
+                <button id="camFlipV" class="icon-button" type="button" aria-label="Flip vertical">FLIP V</button>
+                <button id="camRotate90" class="icon-button" type="button" aria-label="Rotate 90 degrees">90°</button>
+                <button id="camRotate180" class="icon-button" type="button" aria-label="Rotate 180 degrees">180°</button>
+                <button id="camRotate270" class="icon-button" type="button" aria-label="Rotate 270 degrees">270°</button>
+                <button id="camReset" class="icon-button" type="button" aria-label="Reset camera orientation">RESET</button>
+              </div>
+            </div>
+
+            <div class="video-shell" id="videoShell">
+              <img id="videoFeed" src="/video_feed" alt="SkyNode live camera feed" />
+              <div class="video-grid" aria-hidden="true"></div>
+              <div class="scope-reticle" aria-hidden="true">
+                <span class="scope-line scope-line-h"></span>
+                <span class="scope-line scope-line-v"></span>
+                <span class="scope-ring scope-ring-outer"></span>
+                <span class="scope-ring scope-ring-inner"></span>
+                <span class="scope-tick scope-tick-t"></span>
+                <span class="scope-tick scope-tick-b"></span>
+                <span class="scope-tick scope-tick-l"></span>
+                <span class="scope-tick scope-tick-r"></span>
+              </div>
+              <div class="corner corner-tl"></div>
+              <div class="corner corner-tr"></div>
+              <div class="corner corner-bl"></div>
+              <div class="corner corner-br"></div>
+
+              <div class="hud-box hud-top-left">
+                <span>UTC</span>
+                <strong id="videoTimestamp">--:--:--</strong>
+              </div>
+              <div class="hud-box hud-top-right">
+                <span>Stream</span>
+                <strong id="streamEndpoint">/video_feed</strong>
+              </div>
+              <div class="hud-box hud-bottom-left">
+                <span>Coordinates</span>
+                <strong id="payloadMeta">--, --</strong>
+              </div>
+              <div class="hud-box hud-bottom-right">
+                <span>Frame Sync</span>
+                <strong id="frameSync">WAITING</strong>
+              </div>
+
+              <div id="cameraWarning" class="signal-lost" role="status">
+                <strong>SIGNAL LOST</strong>
+                <span>RECONNECTING...</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel map-panel" aria-label="GPS map">
+            <div class="panel-title">
+              <div>
+                <span class="kicker">Navigation / GPS</span>
+                <h2>GPS Map</h2>
+              </div>
+              <div class="hud-readouts">
+                <button id="mapZoomOut" class="icon-button" type="button" aria-label="Map zoom out">−</button>
+                <button id="mapZoomIn" class="icon-button" type="button" aria-label="Map zoom in">+</button>
+                <button id="mapReset" class="icon-button" type="button" aria-label="Reset map view">RESET VIEW</button>
+              </div>
+            </div>
+            <div class="gps-map" role="img" aria-label="Offline mission map">
+              <div id="mapViewport" class="map-viewport">
+                <img id="mapImage" src="map.png" alt="Offline mission map" draggable="false" />
+                <div id="mapMarker" class="map-marker">
+                  <span id="mapMarkerLabel" class="map-marker-label">MISSION SITE</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <aside class="side-column side-right" aria-label="Telemetry — right">
+          <section class="panel telemetry-card orientation-card">
+            <div class="section-heading">
+              <h2>Orientation</h2>
+              <span>IMU</span>
+            </div>
+            <div class="orientation-layout">
+              <div class="horizon" aria-label="Artificial horizon">
+                <div class="roll-scale" aria-hidden="true">
+                  <span class="roll-tick roll-tick-0"></span>
+                  <span class="roll-tick roll-tick-10 roll-tick-l"></span>
+                  <span class="roll-tick roll-tick-10 roll-tick-r"></span>
+                  <span class="roll-tick roll-tick-20 roll-tick-l"></span>
+                  <span class="roll-tick roll-tick-20 roll-tick-r"></span>
+                  <span class="roll-tick roll-tick-30 roll-tick-l"></span>
+                  <span class="roll-tick roll-tick-30 roll-tick-r"></span>
+                  <span class="roll-tick roll-tick-45 roll-tick-l"></span>
+                  <span class="roll-tick roll-tick-45 roll-tick-r"></span>
+                  <span class="roll-tick roll-tick-60 roll-tick-l"></span>
+                  <span class="roll-tick roll-tick-60 roll-tick-r"></span>
+                </div>
+                <div id="horizonInner" class="horizon-inner">
+                  <div class="sky-band"></div>
+                  <div class="ground-band"></div>
+                  <div class="horizon-line"></div>
+                  <div class="pitch-line pitch-plus-30">30</div>
+                  <div class="pitch-line pitch-plus-20">20</div>
+                  <div class="pitch-line pitch-plus">10</div>
+                  <div class="pitch-line pitch-minus">-10</div>
+                  <div class="pitch-line pitch-minus-20">-20</div>
+                  <div class="pitch-line pitch-minus-30">-30</div>
+                  <div class="roll-pointer" aria-hidden="true"></div>
+                </div>
+                <div class="aircraft-reticle"></div>
+              </div>
+              <canvas id="altitudeTape" class="altitude-tape" width="52" height="128" aria-label="Altitude tape gauge"></canvas>
+              <div class="metric-stack">
+                <div class="metric compact"><span>Pitch</span><strong><span id="pitch">--</span> deg</strong></div>
+                <div class="metric compact"><span>Roll</span><strong><span id="roll">--</span> deg</strong></div>
+                <div class="metric compact"><span>Yaw</span><strong><span id="yaw">--</span> deg</strong></div>
+              </div>
+              <canvas id="headingTape" class="heading-tape" width="300" height="40" aria-label="Heading tape gauge"></canvas>
+            </div>
+          </section>
+
+          <section class="panel telemetry-card weather-card">
+            <div class="section-heading">
+              <h2>Weather Forecast</h2>
+              <span id="weatherHealth">MODEL WAIT</span>
+            </div>
+            <canvas id="weatherGraph" class="weather-graph" width="360" height="120" aria-label="Temperature trend graph"></canvas>
+            <div class="metric-grid power-grid">
+              <div class="metric compact"><span>Trend</span><strong id="weatherTrend">--</strong></div>
+              <div class="metric compact"><span>Outlook</span><strong id="weatherOutlook">ANALYZING</strong></div>
+              <div class="metric compact"><span>Confidence</span><strong id="weatherConfidence">--%</strong></div>
+            </div>
+          </section>
+
+          <section class="panel mission-card">
+            <div class="section-heading">
+              <h2>Mission</h2>
+              <span id="connectionStatus">DISCONNECTED</span>
+            </div>
+            <div class="mission-grid">
+              <div class="metric compact"><span>Mission Time</span><strong id="missionTime">--:--:--</strong></div>
+              <div class="metric compact"><span>Packet Count</span><strong id="packetCount">--</strong></div>
+              <div class="metric compact"><span>Signal</span><strong id="signalStrength">--%</strong></div>
+              <div class="metric compact"><span>Last Update</span><strong id="lastUpdate">--:--:--</strong></div>
+            </div>
+            <div id="systemLog" class="log-window" aria-label="Scrolling event log"></div>
+          </section>
+        </aside>
+      </section>
+
+      <footer class="bottom-bar" aria-label="Ground station status">
+        <div><span>Latency</span><strong id="latency">-- ms</strong></div>
+        <div><span>Packet Count</span><strong id="footerPackets">--</strong></div>
+        <div><span>Signal</span><strong id="footerSignal">--%</strong></div>
+        <div><span>Firmware</span><strong id="firmware">--</strong></div>
+        <div><span>Raspberry Pi</span><strong id="piStatus">DISCONNECTED</strong></div>
+        <div><span>ESP32</span><strong id="espStatus">NO DATA</strong></div>
+        <div><span>Camera</span><strong id="cameraFooter">RECONNECTING</strong></div>
+        <button id="fullscreenToggle" class="fullscreen-button" type="button">FULLSCREEN</button>
+      </footer>
+    </main>
+  </body>
+</html>
